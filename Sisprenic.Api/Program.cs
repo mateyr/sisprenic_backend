@@ -126,6 +126,7 @@ try
 
     await app.MigrateDbAsync();
     await app.SeedAdminAsync();
+    await app.SeedDemoUserAsync();
 
     // Configure the HTTP request pipeline.
     if (app.Environment.IsDevelopment())

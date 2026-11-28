@@ -44,6 +44,14 @@ public static class ApplicationBuilderExtensions
         await AdminSeeder.SeedAsync(userManager, dbContext, configuration);
     }
 
+    public static async Task SeedDemoUserAsync(this WebApplication app)
+    {
+        using var scope = app.Services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+        var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
+        await DemoSeeder.SeedAsync(userManager, configuration);
+    }
+
     public static void MapEndpoints(this WebApplication app)
     {
         var api = app.MapGroup("/api");
