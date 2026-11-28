@@ -28,9 +28,11 @@ WORKDIR /app
 # browser version always matches the Microsoft.Playwright NuGet version.
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 COPY --from=build /app/publish .
+# The app runs as $APP_UID (non-root): both the browsers and the Playwright node
+# driver (copied from publish as root-only executable) must be readable/executable.
 RUN ./.playwright/node/linux-x64/node ./.playwright/package/cli.js install --with-deps chromium \
     && rm -rf /var/lib/apt/lists/* \
-    && chmod -R a+rx /ms-playwright
+    && chmod -R a+rx /ms-playwright /app/.playwright
 
 USER $APP_UID
 EXPOSE 8080
