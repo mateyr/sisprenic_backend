@@ -28,6 +28,13 @@ public static class ApplicationBuilderExtensions
         return app;
     }
 
+    public static async Task MigrateAndSeedAsync(this WebApplication app)
+    {
+        await app.MigrateDbAsync();
+        await app.SeedAdminAsync();
+        await app.SeedDemoUserAsync();
+    }
+
     public static async Task MigrateDbAsync(this WebApplication app)
     {
         using var scope = app.Services.CreateScope();

@@ -38,4 +38,6 @@ USER $APP_UID
 EXPOSE 8080
 
 # Railway injects PORT; default to 8080 locally.
-ENTRYPOINT ["sh", "-c", "ASPNETCORE_URLS=http://+:${PORT:-8080} exec dotnet Sisprenic.Api.dll"]
+# Extra arguments are forwarded ("$@"), so `--migrate` reaches the app whether the
+# pre-deploy command replaces this entrypoint or is appended to it.
+ENTRYPOINT ["sh", "-c", "ASPNETCORE_URLS=http://+:${PORT:-8080} exec dotnet Sisprenic.Api.dll \"$@\"", "--"]

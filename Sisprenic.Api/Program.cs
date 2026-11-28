@@ -30,9 +30,15 @@ Log.Logger = new LoggerConfiguration()
 
 try
 {
-    Log.Information("Starting web application");
+    // `--migrate`: apply migrations, seed the admin/demo users and exit. Production runs it
+    // as Railway's pre-deploy command, so the server itself starts without touching the
+    // schema (faster wake-ups from Serverless sleep, no startup race with a sleeping DB).
+    const string MigrateFlag = "--migrate";
+    bool migrateOnly = args.Contains(MigrateFlag);
 
-    var builder = WebApplication.CreateBuilder(args);
+    Log.Information(migrateOnly ? "Running database migrations" : "Starting web application");
+
+    var builder = WebApplication.CreateBuilder(args.Where(arg => arg != MigrateFlag).ToArray());
 
     builder.Services.AddSerilog((services, lc) => lc
         .ReadFrom.Configuration(builder.Configuration)
@@ -115,6 +121,19 @@ try
 
     var app = builder.Build();
 
+    if (migrateOnly)
+    {
+        await app.MigrateAndSeedAsync();
+        Log.Information("Database migrated and seeded");
+        return;
+    }
+
+    // Locally (dotnet run / docker compose) keep migrating on startup for convenience.
+    if (app.Environment.IsDevelopment())
+    {
+        await app.MigrateAndSeedAsync();
+    }
+
     app.UseForwardedHeaders();
 
     app.UseSerilogRequestLogging();
@@ -123,10 +142,6 @@ try
     // Map application endpoints
     app.MapEndpoints();
     app.MapHealthChecks("/health").AllowAnonymous();
-
-    await app.MigrateDbAsync();
-    await app.SeedAdminAsync();
-    await app.SeedDemoUserAsync();
 
     // Configure the HTTP request pipeline.
     if (app.Environment.IsDevelopment())
@@ -149,9 +164,14 @@ try
 
     app.Run();
 }
-catch (Exception ex)
+// HostAbortedException is how `dotnet ef` stops the host on purpose at design time.
+catch (Exception ex) when (ex is not HostAbortedException)
 {
     Log.Fatal(ex, "Application terminated unexpectedly");
+
+    // Non-zero exit so a failed pre-deploy migration aborts the deploy and the
+    // ON_FAILURE restart policy actually sees crashes.
+    Environment.ExitCode = 1;
 }
 finally
 {
